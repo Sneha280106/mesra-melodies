@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mesra Melodies</title>
+
+<style>
+
+    /* =====================================================
+       RESET
+    ===================================================== */
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    html, body {
+        width: 100%;
+        height: 100%;
+    }
+
+    body {
+        overflow: hidden;
+        background: #120b07;
+        font-family: -apple-system, "Segoe UI", Arial, Helvetica, sans-serif;
+        color: #fff5e8;
+    }
+
+
+    /* =====================================================
+       HERO BACKGROUND
+    ===================================================== */
+
+    .screen {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        background-image:
+            url("mesra-melodies.png"),
+            radial-gradient(circle at 50% 40%, #2a1c12, #120b07 70%);
+        background-size: cover;
+        background-position: center center;
+        background-repeat: no-repeat;
+        overflow: hidden;
+    }
+
+    /* darken the lower third so the bar always reads clearly,
+       whatever the artwork looks like underneath it */
+    .screen::after {
+        content: "";
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        height: 32%;
+        background: linear-gradient(to top, rgba(0,0,0,0.55), transparent);
+        pointer-events: none;
+    }
+
+
+    /* =====================================================
+       FLOATING PLAYER BAR
+    ===================================================== */
+
+    .player-bar {
+        position: absolute;
+        left: 50%;
+        bottom: 5%;
+        transform: translateX(-50%);
+        width: min(620px, 92vw);
+        background: rgba(24, 16, 10, 0.55);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 244, 215, 0.12);
+        border-radius: 22px;
+        padding: 16px 20px 14px;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .player-top {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+
+    /* =====================================================
+       CD / ALBUM ART — circular, spins continuously
+
+       FIX vs previous version: the spin animation always
+       runs; play/pause only toggles animation-play-state.
+       That means it pauses and resumes exactly where it
+       left off instead of snapping back to 0deg, and there
+       is no stray background box behind it since this is a
+       plain <div>, not a <button>.
+    ===================================================== */
+
+    .cd-thumb {
+        flex-shrink: 0;
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        background-color: #3a2a1a;
+        background-image: radial-gradient(circle at 35% 30%, #4a3a28, #2a1c12 70%);
+        background-size: cover;
+        background-position: center;
+        border: 3px solid rgba(255, 244, 215, 0.45);
+        box-shadow:
+            inset 0 0 10px rgba(0,0,0,0.4),
+            0 4px 14px rgba(0,0,0,0.35);
+        cursor: pointer;
+        position: relative;
+
+        animation: cdRotation 3.2s linear infinite;
+        animation-play-state: paused;
+    }
+
+    .cd-thumb.spinning {
+        animation-play-state: running;
+    }
+
+    .cd-thumb::after {
+        content: "";
+        position: absolute;
+        width: 20%;
+        aspect-ratio: 1 / 1;
+        left: 40%;
+        top: 40%;
+        border-radius: 50%;
+        background: #120b07;
+        border: 2px solid rgba(255, 245, 225, 0.55);
+    }
+
+    @keyframes cdRotation {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+    }
+
+
+    /* =====================================================
+       TRACK INFO
+    ===================================================== */
+
+    .track-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .track-title {
+        font-size: 15px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .track-artist {
+        font-size: 12px;
+        opacity: 0.65;
+        margin-top: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+
+    /* =====================================================
+       TRANSPORT CONTROLS
+    ===================================================== */
+
+    .transport {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    .transport button {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 244, 215, 0.2);
+        background: rgba(255, 244, 215, 0.08);
+        color: #fff5e8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .transport button:hover {
+        background: rgba(255, 244, 215, 0.18);
+    }
+
+    .transport button:active {
+        transform: scale(0.92);
+    }
+
+    .transport button svg {
+        width: 15px;
+        height: 15px;
+        fill: currentColor;
+    }
+
+    .transport button.play {
+        width: 42px;
+        height: 42px;
+        background: #fff5e8;
+        color: #1a1200;
+        border-color: transparent;
+    }
+
+    .transport button.play:hover {
+        background: #ffe9c9;
+    }
+
+    .transport button.play svg {
+        width: 17px;
+        height: 17px;
+    }
+
+
+    /* =====================================================
+       PROGRESS
+    ===================================================== */
+
+    .progress-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 11px;
+        opacity: 0.75;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .progress-click {
+        flex: 1;
+        height: 16px;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+    }
+
+    .progress-track {
+        position: relative;
+        width: 100%;
+        height: 4px;
+        background: rgba(255, 244, 215, 0.18);
+        border-radius: 4px;
+    }
+
+    .progress-fill {
+        position: absolute;
+        left: 0; top: 0;
+        height: 100%;
+        width: 0%;
+        background: #fff5e8;
+        border-radius: 4px;
+    }
+
+    .progress-dot {
+        position: absolute;
+        top: 50%;
+        left: 0%;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #fff5e8;
+        transform: translate(-50%, -50%);
+        box-shadow: 0 0 6px rgba(255,255,255,0.5);
+    }
+
+    .time { min-width: 32px; text-align: center; }
+
+
+    /* =====================================================
+       TOAST
+    ===================================================== */
+
+    .toast {
+        position: absolute;
+        left: 50%;
+        bottom: calc(5% + 108px);
+        transform: translateX(-50%);
+        background: rgba(0,0,0,0.6);
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 12px;
+        letter-spacing: 0.03em;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        z-index: 40;
+        pointer-events: none;
+    }
+
+    .toast.show { opacity: 1; }
+
+
+    /* =====================================================
+       YOUTUBE PLAYER — legitimate size, parked off-screen
+    ===================================================== */
+
+    #youtube-player {
+        position: fixed;
+        width: 640px;
+        height: 360px;
+        left: -9999px;
+        top: 0;
+        opacity: 0;
+        pointer-events: none;
+        z-index: -10;
+    }
+
+
+    /* =====================================================
+       MOBILE
+    ===================================================== */
+
+    @media (max-width: 480px) {
+        .player-bar { bottom: 3%; padding: 14px 16px 12px; }
+        .cd-thumb { width: 52px; height: 52px; }
+        .track-title { font-size: 13px; }
+        .transport button { width: 30px; height: 30px; }
+        .transport button.play { width: 38px; height: 38px; }
+    }
+
+</style>
+</head>
+
+<body>
+
+    <main class="screen">
+
+        <div class="player-bar">
+
+            <div class="player-top">
+
+                <div id="cdThumb" class="cd-thumb" onclick="toggleMusic()" title="Play / pause"></div>
+
+                <div class="track-info">
+                    <div id="trackTitle" class="track-title">Loading playlist…</div>
+                    <div id="trackArtist" class="track-artist">Mesra Melodies</div>
+                </div>
+
+                <div class="transport">
+                    <button onclick="previousSong()" aria-label="Previous song">
+                        <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                    </button>
+                    <button id="playBtn" class="play" onclick="toggleMusic()" aria-label="Play or pause">
+                        <svg id="iconPlay" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="iconPause" viewBox="0 0 24 24" style="display:none"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+                    </button>
+                    <button onclick="nextSong()" aria-label="Next song">
+                        <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z"/></svg>
+                    </button>
+                </div>
+
+            </div>
+
+            <div class="progress-row">
+                <span id="timeCurrent" class="time">0:00</span>
+                <div id="progressClick" class="progress-click">
+                    <div class="progress-track">
+                        <div id="progressFill" class="progress-fill"></div>
+                        <div id="progressDot" class="progress-dot"></div>
+                    </div>
+                </div>
+                <span id="timeTotal" class="time">0:00</span>
+            </div>
+
+        </div>
+
+    </main>
+
+    <div id="youtube-player"></div>
+
+    <div id="toast" class="toast">loading…</div>
+
+
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+
+        /* =====================================================
+           YOUR PLAYLIST
+        ===================================================== */
+
+        const PLAYLIST_ID = "PLrXEQcFaUk2AJIr514ZDS6iEMnaKnAb-m";
+
+        let youtubePlayer = null;
+        let youtubeReady = false;
+        let musicPlaying = false;
+        let progressTimer = null;
+
+
+        /* =====================================================
+           YOUTUBE API READY
+        ===================================================== */
+
+        function onYouTubeIframeAPIReady() {
+
+            youtubePlayer = new YT.Player("youtube-player", {
+
+                width: "640",
+                height: "360",
+
+                playerVars: {
+                    listType: "playlist",
+                    list: PLAYLIST_ID,
+                    autoplay: 0,
+                    controls: 0,
+                    rel: 0,
+                    playsinline: 1,
+                    modestbranding: 1
+                },
+
+                events: {
+                    onReady: youtubeReadyEvent,
+                    onStateChange: youtubeStateChange,
+                    onError: youtubeError
+                }
+
+            });
+
+        }
+
+
+        function youtubeReadyEvent() {
+            youtubeReady = true;
+            document.getElementById("trackTitle").textContent = "Ready — press play";
+            updateTrackInfo();
+        }
+
+
+        /* =====================================================
+           PLAYER STATE
+        ===================================================== */
+
+        function youtubeStateChange(event) {
+
+            if (event.data === YT.PlayerState.PLAYING) {
+                musicPlaying = true;
+                updatePlayButton();
+                startCD();
+                startProgress();
+                updateTrackInfo();
+                hideToast();
+            }
+
+            else if (event.data === YT.PlayerState.PAUSED) {
+                musicPlaying = false;
+                updatePlayButton();
+                stopCD();
+                stopProgress();
+            }
+
+            else if (event.data === YT.PlayerState.ENDED) {
+                musicPlaying = false;
+                updatePlayButton();
+                stopCD();
+                stopProgress();
+
+                setTimeout(function () {
+                    if (youtubePlayer) youtubePlayer.nextVideo();
+                }, 300);
+            }
+
+            else if (event.data === YT.PlayerState.BUFFERING) {
+                showToast("buffering…", 0);
+            }
+
+        }
+
+
+        /* =====================================================
+           PLAY / PAUSE / NEXT / PREVIOUS
+        ===================================================== */
+
+        function toggleMusic() {
+
+            if (!youtubeReady) {
+                showToast("still loading…", 1000);
+                return;
+            }
+
+            if (musicPlaying) {
+                youtubePlayer.pauseVideo();
+            } else {
+                // called directly from the click handler —
+                // required for Safari/iOS autoplay policy
+                youtubePlayer.playVideo();
+            }
+
+        }
+
+        function nextSong() {
+            if (!youtubeReady) return;
+            youtubePlayer.nextVideo();
+        }
+
+        function previousSong() {
+            if (!youtubeReady) return;
+            youtubePlayer.previousVideo();
+        }
+
+        function updatePlayButton() {
+            document.getElementById("iconPlay").style.display = musicPlaying ? "none" : "block";
+            document.getElementById("iconPause").style.display = musicPlaying ? "block" : "none";
+        }
+
+
+        /* =====================================================
+           TRACK INFO + ALBUM ART
+
+           Pulls the song's own YouTube thumbnail and uses it
+           as the spinning disc artwork, plus title/channel.
+        ===================================================== */
+
+        function updateTrackInfo() {
+
+            if (!youtubePlayer || typeof youtubePlayer.getVideoData !== "function") return;
+
+            const data = youtubePlayer.getVideoData();
+            if (!data || !data.video_id) return;
+
+            document.getElementById("trackTitle").textContent = data.title || "Untitled track";
+            document.getElementById("trackArtist").textContent = data.author || "Mesra Melodies";
+
+            const thumbUrl = "https://i.ytimg.com/vi/" + data.video_id + "/hqdefault.jpg";
+            document.getElementById("cdThumb").style.backgroundImage =
+                "radial-gradient(circle at 35% 30%, rgba(255,255,255,0.15), rgba(0,0,0,0.25)), url('" + thumbUrl + "')";
+
+        }
+
+
+        /* =====================================================
+           CD SPIN — smooth pause/resume, no reset to 0deg
+        ===================================================== */
+
+        function startCD() {
+            document.getElementById("cdThumb").classList.add("spinning");
+        }
+
+        function stopCD() {
+            document.getElementById("cdThumb").classList.remove("spinning");
+        }
+
+
+        /* =====================================================
+           PROGRESS
+        ===================================================== */
+
+        function startProgress() {
+            stopProgress();
+            progressTimer = setInterval(updateProgress, 200);
+        }
+
+        function stopProgress() {
+            if (progressTimer) {
+                clearInterval(progressTimer);
+                progressTimer = null;
+            }
+        }
+
+        function formatTime(seconds) {
+            if (!isFinite(seconds) || seconds < 0) seconds = 0;
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60).toString().padStart(2, "0");
+            return m + ":" + s;
+        }
+
+        function updateProgress() {
+
+            if (!youtubePlayer || !youtubeReady) return;
+
+            const current = youtubePlayer.getCurrentTime();
+            const duration = youtubePlayer.getDuration();
+
+            if (!duration || duration <= 0) return;
+
+            const percentage = (current / duration) * 100;
+
+            document.getElementById("progressFill").style.width = percentage + "%";
+            document.getElementById("progressDot").style.left = percentage + "%";
+            document.getElementById("timeCurrent").textContent = formatTime(current);
+            document.getElementById("timeTotal").textContent = formatTime(duration);
+
+        }
+
+
+        /* =====================================================
+           SEEK
+        ===================================================== */
+
+        document.getElementById("progressClick").addEventListener("click", function (event) {
+
+            if (!youtubeReady) return;
+
+            const rectangle = this.getBoundingClientRect();
+            const clickX = event.clientX - rectangle.left;
+            const percentage = Math.min(1, Math.max(0, clickX / rectangle.width));
+            const duration = youtubePlayer.getDuration();
+
+            if (duration > 0) {
+                youtubePlayer.seekTo(duration * percentage, true);
+            }
+
+        });
+
+
+        /* =====================================================
+           ERROR HANDLING — auto-skip unplayable tracks
+        ===================================================== */
+
+        function youtubeError(event) {
+
+            if (event.data === 101 || event.data === 150) {
+                showToast("skipping unavailable track…", 1500);
+            } else {
+                showToast("playback error, skipping…", 1500);
+            }
+
+            setTimeout(function () {
+                if (youtubePlayer) youtubePlayer.nextVideo();
+            }, 500);
+
+        }
+
+
+        /* =====================================================
+           TOAST HELPERS
+        ===================================================== */
+
+        let toastTimer = null;
+
+        function showToast(text, autoHideMs) {
+            const el = document.getElementById("toast");
+            el.textContent = text;
+            el.classList.add("show");
+
+            if (toastTimer) clearTimeout(toastTimer);
+            if (autoHideMs > 0) {
+                toastTimer = setTimeout(hideToast, autoHideMs);
+            }
+        }
+
+        function hideToast() {
+            document.getElementById("toast").classList.remove("show");
+        }
+
+
+        /* =====================================================
+           KEYBOARD CONTROLS
+        ===================================================== */
+
+        document.addEventListener("keydown", function (event) {
+
+            if (event.code === "Space") {
+                event.preventDefault();
+                toggleMusic();
+            }
+
+            if (event.code === "ArrowRight") nextSong();
+            if (event.code === "ArrowLeft") previousSong();
+
+        });
+
+    </script>
+
+</body>
+</html>
